@@ -16,7 +16,8 @@ export default function BudgetsScreen() {
   const router = useRouter();
   const { budgets, loadBudgets, saveBudget, deleteBudget } = useBudgetStore();
   const { categories, loadCategories } = useCategoryStore();
-  const { transactions, loadTransactions } = useTransactionStore();
+  const transactions = useTransactionStore((state) => state.transactions);
+  const loadTransactions = useTransactionStore((state) => state.loadTransactions);
   const { currency, formatMoney } = useCurrencyFormatter();
   const [visible, setVisible] = useState(false);
   const [categoryId, setCategoryId] = useState("");

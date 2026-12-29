@@ -48,10 +48,10 @@ export default function SettingsScreen() {
     loadAccounts,
   } = useAccountStore();
 
-  const {
-    transactions,
-    loadTransactions,
-  } = useTransactionStore();
+  const transactionCount =
+    useTransactionStore((state) => state.transactions.length);
+  const loadTransactions =
+    useTransactionStore((state) => state.loadTransactions);
 
   const {
     categories,
@@ -94,9 +94,6 @@ export default function SettingsScreen() {
 
   const accountCount =
     accounts.length;
-
-  const transactionCount =
-    transactions.length;
 
   const categoryCount =
     categories.length;

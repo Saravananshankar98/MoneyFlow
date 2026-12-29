@@ -120,12 +120,10 @@ export default function TransferModal({
   // TRANSACTION STORE
   // ========================================
 
-  const {
-    addTransaction,
-
-    updateTransaction,
-  } =
-    useTransactionStore();
+  const addTransaction =
+    useTransactionStore((state) => state.addTransaction);
+  const updateTransaction =
+    useTransactionStore((state) => state.updateTransaction);
 
   // ========================================
   // FORM

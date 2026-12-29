@@ -108,11 +108,10 @@ export default function IncomeModal({
     loadAccounts,
   } = useAccountStore();
 
-  const {
-    addTransaction,
-    updateTransaction,
-  } =
-    useTransactionStore();
+  const addTransaction =
+    useTransactionStore((state) => state.addTransaction);
+  const updateTransaction =
+    useTransactionStore((state) => state.updateTransaction);
 
   const {
     loadCategories,

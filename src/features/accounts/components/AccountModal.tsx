@@ -60,26 +60,26 @@ const ACCOUNT_TYPES = [
     label: "Savings Account",
     value: "Savings",
   },
-  {
-    label: "Current Account",
-    value: "Current",
-  },
+  // {
+  //   label: "Current Account",
+  //   value: "Current",
+  // },
   {
     label: "Credit Card",
     value: "Credit Card",
   },
-  {
-    label: "Cash",
-    value: "Cash",
-  },
-  {
-    label: "Loan",
-    value: "Loan",
-  },
-  {
-    label: "Other",
-    value: "Other",
-  },
+  // {
+  //   label: "Cash",
+  //   value: "Cash",
+  // },
+  // {
+  //   label: "Loan",
+  //   value: "Loan",
+  // },
+  // {
+  //   label: "Other",
+  //   value: "Other",
+  // },
 ] as const;
 
 const DEFAULT_FORM_VALUES: AccountForm = {

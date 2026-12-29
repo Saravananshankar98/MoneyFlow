@@ -58,9 +58,7 @@ export const incomeSchema = z.object({
     .string()
     .min(1, "Please select payment type"),
 
-  category: z
-    .string()
-    .min(1, "Please select a category"),
+  category: optionalText,
 
   notes: optionalText,
 

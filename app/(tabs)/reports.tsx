@@ -46,10 +46,10 @@ export default function ReportsScreen() {
   const { formatMoney } = useCurrencyFormatter();
   const { showNotification } = useNotificationStore();
 
-  const {
-    transactions,
-    loadTransactions,
-  } = useTransactionStore();
+  const transactions =
+    useTransactionStore((state) => state.transactions);
+  const loadTransactions =
+    useTransactionStore((state) => state.loadTransactions);
 
   const {
     accounts,

@@ -5,9 +5,9 @@ import {
 } from "react";
 
 import {
-  Alert,
+  ActivityIndicator,
+  FlatList,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   View,
 } from "react-native";
@@ -15,10 +15,11 @@ import {
 import {
   Button,
   Card,
-  Chip,
+  Dialog,
   Divider,
   Icon,
   IconButton,
+  Portal,
   Searchbar,
   Text,
   useTheme,
@@ -50,29 +51,41 @@ import ExpenseModal from "../../src/features/transactions/components/ExpenseModa
 import IncomeModal from "../../src/features/transactions/components/IncomeModal";
 
 import TransferModal from "../../src/features/transactions/components/TransferModal";
+import {
+  useTransactionFilters,
+} from "../../src/features/transactions/components/TransactionFilters";
 
 import { Transaction } from "../../src/features/transactions/types/transaction";
-
-type FilterType =
-  | "all"
-  | "income"
-  | "expense"
-  | "transfer";
 
 type GroupedTransactions = {
   title: string;
   data: Transaction[];
 };
 
+type TransactionListRow =
+  | {
+      kind: "header";
+      key: string;
+      title: string;
+    }
+  | {
+      kind: "transaction";
+      key: string;
+      transaction: Transaction;
+    };
+
 export default function TransactionsScreen() {
   const theme = useTheme();
   const { formatMoney } = useCurrencyFormatter();
 
-  const {
-    transactions,
-    loadTransactions,
-    deleteTransaction,
-  } = useTransactionStore();
+  const transactions =
+    useTransactionStore((state) => state.transactions);
+  const loadTransactions =
+    useTransactionStore((state) => state.loadTransactions);
+  const deleteTransaction =
+    useTransactionStore((state) => state.deleteTransaction);
+  const loading =
+    useTransactionStore((state) => state.loading);
 
   const {
     accounts,
@@ -97,11 +110,15 @@ export default function TransactionsScreen() {
     setSearch,
   ] = useState("");
 
-  const [
-    filter,
-    setFilter,
-  ] =
-    useState<FilterType>("all");
+  const {
+    filteredTransactions,
+    filterControls,
+  } = useTransactionFilters({
+    transactions,
+    accounts,
+    categories,
+    search,
+  });
 
   const [
     refreshing,
@@ -130,6 +147,21 @@ export default function TransactionsScreen() {
     useState<Transaction | null>(
       null
     );
+
+  const [
+    transactionToDelete,
+    setTransactionToDelete,
+  ] = useState<Transaction | null>(null);
+
+  const [
+    deleteDialogVisible,
+    setDeleteDialogVisible,
+  ] = useState(false);
+
+  const [
+    deleting,
+    setDeleting,
+  ] = useState(false);
 
   // ========================================
   // LOAD DATA
@@ -213,98 +245,6 @@ export default function TransactionsScreen() {
   // ========================================
   // FILTER + SEARCH
   // ========================================
-
-  const filteredTransactions =
-    useMemo(() => {
-      const query =
-        search
-          .trim()
-          .toLowerCase();
-
-      return transactions
-        .filter(
-          (transaction) => {
-            // Type filter
-            if (
-              filter !== "all" &&
-              transaction.type !==
-                filter
-            ) {
-              return false;
-            }
-
-            // Search
-            if (!query) {
-              return true;
-            }
-
-            const accountName =
-              getAccountName(
-                transaction.accountId
-              );
-
-            const categoryName =
-              getCategoryName(
-                transaction.category
-              );
-
-            const paymentType =
-              transaction.paymentType ??
-              "";
-
-            const details =
-              transaction.details ??
-              "";
-
-            const notes =
-              transaction.notes ??
-              "";
-
-            const toAccountName =
-              transaction.toAccountId
-                ? getAccountName(
-                    transaction.toAccountId
-                  )
-                : "";
-
-            return (
-              details
-                .toLowerCase()
-                .includes(query) ||
-              notes
-                .toLowerCase()
-                .includes(query) ||
-              accountName
-                .toLowerCase()
-                .includes(query) ||
-              categoryName
-                .toLowerCase()
-                .includes(query) ||
-              paymentType
-                .toLowerCase()
-                .includes(query) ||
-              toAccountName
-                .toLowerCase()
-                .includes(query)
-            );
-          }
-        )
-        .sort(
-          (a, b) =>
-            new Date(
-              b.date
-            ).getTime() -
-            new Date(
-              a.date
-            ).getTime()
-        );
-    }, [
-      transactions,
-      filter,
-      search,
-      accounts,
-      categories,
-    ]);
 
   // ========================================
   // DATE HELPERS
@@ -418,6 +358,47 @@ export default function TransactionsScreen() {
       filteredTransactions,
     ]);
 
+  const flatTransactionRows =
+    useMemo<TransactionListRow[]>(() => {
+      const rows: TransactionListRow[] = [];
+
+      groupedTransactions.forEach((group) => {
+        rows.push({
+          kind: "header",
+          key: `header-${group.title}`,
+          title: group.title,
+        });
+
+        group.data.forEach((transaction) => {
+          rows.push({
+            kind: "transaction",
+            key: `transaction-${transaction.id}`,
+            transaction,
+          });
+        });
+      });
+
+      return rows;
+    }, [groupedTransactions]);
+
+  const transactionListLayouts =
+    useMemo(() => {
+      let offset = 0;
+
+      return flatTransactionRows.map((row, index) => {
+        const length =
+          row.kind === "header" ? 24 : 79;
+        const layout = {
+          length,
+          offset,
+          index,
+        };
+
+        offset += length;
+        return layout;
+      });
+    }, [flatTransactionRows]);
+
   // ========================================
   // TOTALS
   // ========================================
@@ -457,45 +438,48 @@ export default function TransactionsScreen() {
   const handleDelete = (
     transaction: Transaction
   ) => {
-    Alert.alert(
-      "Delete Transaction",
-      `Are you sure you want to delete "${transaction.details || "this transaction"}"?`,
-      [
-        {
-          text: "Cancel",
-          style: "cancel",
-        },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: async () => {
-            const result =
-              await deleteTransaction(
-                transaction.id
-              );
+    setTransactionToDelete(transaction);
+    setDeleteDialogVisible(true);
+  };
 
-            if (
-              !result.success
-            ) {
-              showNotification(
-                result.error ??
-                  "Unable to delete transaction.",
-                "error"
-              );
+  const handleDeleteConfirm = async () => {
+    if (!transactionToDelete || deleting) {
+      return;
+    }
 
-              return;
-            }
+    setDeleting(true);
 
-            await loadData();
+    try {
+      const result = await deleteTransaction(transactionToDelete.id);
 
-            showNotification(
-              "Transaction deleted successfully.",
-              "success"
-            );
-          },
-        },
-      ]
-    );
+      if (!result.success) {
+        showNotification(
+          result.error ?? "Unable to delete transaction.",
+          "error"
+        );
+        return;
+      }
+
+      setDeleteDialogVisible(false);
+      setTransactionToDelete(null);
+      await loadData();
+
+      showNotification(
+        "Transaction deleted successfully.",
+        "success"
+      );
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const dismissDeleteDialog = () => {
+    if (deleting) {
+      return;
+    }
+
+    setDeleteDialogVisible(false);
+    setTransactionToDelete(null);
   };
 
   // ========================================
@@ -810,30 +794,15 @@ export default function TransactionsScreen() {
 
   return (
     <>
-      <ScrollView
+      <View
         style={[
           styles.container,
+          styles.screenPadding,
           {
             backgroundColor:
               theme.colors.background,
           },
         ]}
-        contentContainerStyle={
-          styles.content
-        }
-        refreshControl={
-          <RefreshControl
-            refreshing={
-              refreshing
-            }
-            onRefresh={
-              handleRefresh
-            }
-          />
-        }
-        showsVerticalScrollIndicator={
-          false
-        }
       >
         {/* ================================= */}
         {/* HEADER */}
@@ -887,80 +856,7 @@ export default function TransactionsScreen() {
         {/* FILTERS */}
         {/* ================================= */}
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={
-            false
-          }
-          contentContainerStyle={
-            styles.filterContainer
-          }
-        >
-          <Chip
-            selected={
-              filter === "all"
-            }
-            onPress={() =>
-              setFilter("all")
-            }
-            style={
-              styles.chip
-            }
-          >
-            All
-          </Chip>
-
-          <Chip
-            selected={
-              filter === "income"
-            }
-            onPress={() =>
-              setFilter(
-                "income"
-              )
-            }
-            style={
-              styles.chip
-            }
-            icon="arrow-down"
-          >
-            Income
-          </Chip>
-
-          <Chip
-            selected={
-              filter === "expense"
-            }
-            onPress={() =>
-              setFilter(
-                "expense"
-              )
-            }
-            style={
-              styles.chip
-            }
-            icon="arrow-up"
-          >
-            Expense
-          </Chip>
-
-          <Chip
-            selected={
-              filter === "transfer"
-            }
-            onPress={() =>
-              setFilter(
-                "transfer"
-              )
-            }
-            style={
-              styles.chip
-            }
-            icon="swap-horizontal"
-          >
-            Transfer
-          </Chip>
-        </ScrollView>
+        {filterControls}
 
         {/* ================================= */}
         {/* SUMMARY */}
@@ -1050,7 +946,23 @@ export default function TransactionsScreen() {
         {/* EMPTY */}
         {/* ================================= */}
 
-        {groupedTransactions.length ===
+        {loading &&
+        transactions.length === 0 ? (
+          <Card style={styles.emptyCard}>
+            <Card.Content style={styles.loadingContent}>
+              <ActivityIndicator
+                animating
+                size="large"
+              />
+              <Text
+                variant="bodyMedium"
+                style={styles.loadingText}
+              >
+                Loading transactions...
+              </Text>
+            </Card.Content>
+          </Card>
+        ) : groupedTransactions.length ===
         0 ? (
           <Card
             style={
@@ -1104,52 +1016,40 @@ export default function TransactionsScreen() {
             </Card.Content>
           </Card>
         ) : (
-          groupedTransactions.map(
-            (group) => (
-              <View
-                key={
-                  group.title
-                }
-                style={
-                  styles.group
-                }
-              >
+          <FlatList
+            data={flatTransactionRows}
+            renderItem={({ item }) =>
+              item.kind === "header" ? (
                 <Text
                   variant="titleSmall"
-                  style={
-                    styles.groupTitle
-                  }
+                  style={styles.groupTitle}
                 >
-                  {
-                    group.title
-                  }
+                  {item.title}
                 </Text>
-
-                <Card
-                  style={
-                    styles.transactionCard
-                  }
-                >
-                  <Card.Content
-                    style={
-                      styles.transactionContent
-                    }
-                  >
-                    {group.data.map(
-                      (
-                        transaction
-                      ) =>
-                        renderTransaction(
-                          transaction
-                        )
-                    )}
-                  </Card.Content>
-                </Card>
-              </View>
-            )
-          )
+              ) : (
+                renderTransaction(item.transaction)
+              )
+            }
+            keyExtractor={(item) => item.key}
+            style={styles.list}
+            contentContainerStyle={styles.listContent}
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={handleRefresh}
+              />
+            }
+            initialNumToRender={15}
+            maxToRenderPerBatch={15}
+            windowSize={5}
+            getItemLayout={(_, index) =>
+              transactionListLayouts[index]
+            }
+            removeClippedSubviews
+            showsVerticalScrollIndicator={false}
+          />
         )}
-      </ScrollView>
+      </View>
 
       {/* ================================== */}
       {/* EXPENSE */}
@@ -1198,6 +1098,41 @@ export default function TransactionsScreen() {
           closeTransfer
         }
       />
+
+      <Portal>
+        <Dialog
+          visible={deleteDialogVisible}
+          onDismiss={dismissDeleteDialog}
+        >
+          <Dialog.Title>Delete Transaction?</Dialog.Title>
+          <Dialog.Content>
+            <Text>
+              Are you sure you want to delete{" "}
+              <Text style={styles.bold}>
+                {transactionToDelete?.details || "this transaction"}
+              </Text>
+              ?
+            </Text>
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button
+              onPress={dismissDeleteDialog}
+              disabled={deleting}
+            >
+              Cancel
+            </Button>
+            <Button
+              textColor="#D32F2F"
+              onPress={handleDeleteConfirm}
+              loading={deleting}
+              disabled={deleting}
+            >
+              Delete
+            </Button>
+          </Dialog.Actions>
+        </Dialog>
+      </Portal>
+
     </>
   );
 }
@@ -1210,6 +1145,18 @@ const styles =
   StyleSheet.create({
     container: {
       flex: 1,
+    },
+
+    screenPadding: {
+      padding: 16,
+    },
+
+    list: {
+      flex: 1,
+    },
+
+    listContent: {
+      paddingBottom: 40,
     },
 
     content: {
@@ -1233,15 +1180,6 @@ const styles =
     searchbar: {
       borderRadius: 12,
       marginBottom: 12,
-    },
-
-    filterContainer: {
-      gap: 8,
-      paddingBottom: 14,
-    },
-
-    chip: {
-      borderRadius: 20,
     },
 
     summaryCard: {
@@ -1357,6 +1295,16 @@ const styles =
     emptyContent: {
       alignItems: "center",
       paddingVertical: 40,
+    },
+
+    loadingContent: {
+      alignItems: "center",
+      paddingVertical: 40,
+    },
+
+    loadingText: {
+      color: "#777",
+      marginTop: 12,
     },
 
     emptyTitle: {

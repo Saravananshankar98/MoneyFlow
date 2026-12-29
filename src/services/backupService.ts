@@ -4,6 +4,8 @@ import { Platform } from "react-native";
 import * as FileSystem from "expo-file-system/legacy";
 import * as DocumentPicker from "expo-document-picker";
 import * as Sharing from "expo-sharing";
+import { Transaction } from "../features/transactions/types/transaction";
+import { LocalTransactionRepository } from "../repositories/transaction";
 
 const BACKUP_VERSION = 2;
 
@@ -70,6 +72,7 @@ function parseStorage(
 // ========================================
 
 export async function createBackup(): Promise<MoneyFlowBackup> {
+  const transactionRepository = new LocalTransactionRepository();
   const [
     accounts,
     transactions,
@@ -82,9 +85,7 @@ export async function createBackup(): Promise<MoneyFlowBackup> {
       STORAGE_KEYS.accounts
     ),
 
-    AsyncStorage.getItem(
-      STORAGE_KEYS.transactions
-    ),
+    transactionRepository.getAll(),
 
     AsyncStorage.getItem(
       STORAGE_KEYS.categories
@@ -107,10 +108,7 @@ export async function createBackup(): Promise<MoneyFlowBackup> {
       accounts:
         parseStorage(accounts),
 
-      transactions:
-        parseStorage(
-          transactions
-        ),
+      transactions,
 
       categories:
         parseStorage(categories),
@@ -394,18 +392,13 @@ export async function importBackup() {
     );
   }
 
+  const transactionRepository = new LocalTransactionRepository();
+
   await Promise.all([
     AsyncStorage.setItem(
       STORAGE_KEYS.accounts,
       JSON.stringify(
         parsed.data.accounts
-      )
-    ),
-
-    AsyncStorage.setItem(
-      STORAGE_KEYS.transactions,
-      JSON.stringify(
-        parsed.data.transactions
       )
     ),
 
@@ -431,6 +424,10 @@ export async function importBackup() {
       JSON.stringify(parsed.data.savingsGoals ?? [])
     ),
   ]);
+
+  await transactionRepository.replaceAll(
+    parsed.data.transactions as Transaction[]
+  );
 
   return {
     success: true,

@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Platform } from "react-native";
 
 import { Transaction } from "../../features/transactions/types/transaction";
 
@@ -6,9 +7,7 @@ import { ITransactionRepository } from "./ITransactionRepository";
 
 const STORAGE_KEY = "moneyflow_transactions";
 
-export class LocalTransactionRepository
-  implements ITransactionRepository
-{
+class AsyncStorageTransactionRepository implements ITransactionRepository {
   async getAll(): Promise<Transaction[]> {
     try {
       const data =
@@ -84,5 +83,66 @@ export class LocalTransactionRepository
       STORAGE_KEY,
       JSON.stringify(updated)
     );
+  }
+
+  async replaceAll(transactions: Transaction[]): Promise<void> {
+    await AsyncStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify(transactions)
+    );
+  }
+
+  async clear(): Promise<void> {
+    await AsyncStorage.removeItem(STORAGE_KEY);
+  }
+}
+
+export class LocalTransactionRepository implements ITransactionRepository {
+  private repository: ITransactionRepository & {
+    replaceAll(transactions: Transaction[]): Promise<void>;
+    clear(): Promise<void>;
+  };
+
+  constructor() {
+    if (Platform.OS === "web") {
+      this.repository = new AsyncStorageTransactionRepository();
+      return;
+    }
+
+    const sqliteModule = require("./SqliteTransactionRepository") as {
+      SqliteTransactionRepository: new () => ITransactionRepository & {
+        replaceAll(transactions: Transaction[]): Promise<void>;
+        clear(): Promise<void>;
+      };
+    };
+    this.repository = new sqliteModule.SqliteTransactionRepository();
+  }
+
+  getAll(): Promise<Transaction[]> {
+    return this.repository.getAll();
+  }
+
+  getById(id: string): Promise<Transaction | null> {
+    return this.repository.getById(id);
+  }
+
+  add(transaction: Transaction): Promise<void> {
+    return this.repository.add(transaction);
+  }
+
+  update(transaction: Transaction): Promise<void> {
+    return this.repository.update(transaction);
+  }
+
+  delete(id: string): Promise<void> {
+    return this.repository.delete(id);
+  }
+
+  replaceAll(transactions: Transaction[]): Promise<void> {
+    return this.repository.replaceAll(transactions);
+  }
+
+  clear(): Promise<void> {
+    return this.repository.clear();
   }
 }

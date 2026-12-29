@@ -2,15 +2,33 @@
   "expo": {
     "name": "MoneyFlow",
     "slug": "moneyflow",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "orientation": "portrait",
     "scheme": "moneyflow",
     "userInterfaceStyle": "automatic",
+    "android": {
+      "package": "com.saravanan.moneyflow",
+      "versionCode": 1,
+      "runtimeVersion": {
+        "policy": "appVersion"
+      }
+    },
     "plugins": [
       "expo-router",
       "expo-font",
       "expo-secure-store",
-      "expo-notifications"
-    ]
+      "expo-notifications",
+      "expo-sqlite"
+    ],
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "c70ca517-cc4b-4fc1-9f64-2c18703c6f92"
+      }
+    },
+    "updates": {
+      "url": "https://u.expo.dev/c70ca517-cc4b-4fc1-9f64-2c18703c6f92"
+    },
+    "ios": {}
   }
 }

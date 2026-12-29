@@ -123,11 +123,10 @@ export default function ExpenseModal({
     loadAccounts,
   } = useAccountStore();
 
-  const {
-    addTransaction,
-    updateTransaction,
-  } =
-    useTransactionStore();
+  const addTransaction =
+    useTransactionStore((state) => state.addTransaction);
+  const updateTransaction =
+    useTransactionStore((state) => state.updateTransaction);
 
   const {
     loadCategories,
