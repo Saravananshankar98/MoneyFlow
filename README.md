@@ -1,164 +1,211 @@
 # MoneyFlow
 
-MoneyFlow is a local-first personal finance tracker for React Native and Expo. It helps users manage accounts, record income and spending, transfer money between accounts, review monthly activity, and back up their data without requiring an online account.
+MoneyFlow is a local-first personal finance application built with React Native and Expo. It manages accounts, income, expenses, transfers, categories, budgets, recurring transactions, savings goals, reports, backups, and app-lock settings.
 
-The application is private and currently stores its financial data on the device with AsyncStorage. It runs through Expo on Android, iOS, and the web.
+Current app configuration version: **2.0.0**
 
-## What Works Today
+## Download
+
+- [Download MoneyFlow v2.0.0 APK](https://github.com/Saravananshankar98/MoneyFlow/releases/download/v2.0.0/MoneyFlow-v2.0.0.apk)
+- [View GitHub release v2.0.0](https://github.com/Saravananshankar98/MoneyFlow/releases/tag/v2.0.0)
+
+The APK is directly installable on Android. If you already have a development build installed with a different signature, uninstall the development build first, then install the production APK.
+
+## Current Features
 
 ### Dashboard
 
-- Shows total balance, current-month income, expenses, savings, recent transactions, and account summaries.
-- Provides quick actions for income, expenses, and transfers.
-- Displays credit-card statement and payment reminders when applicable.
+- Total balance and current-month income/expense/savings.
+- Recent transaction list.
+- Account summaries.
+- Quick income, expense, and transfer actions.
+- Credit-card statement and payment reminders where applicable.
 
 ### Accounts
 
-- Create, edit, and delete accounts.
-- Supported account types are Savings, Current, Cash, Credit Card, Wallet, Investment, Loan, UPI, and Other.
-- Store an account name, type, color, balance, and timestamps.
-- Credit-card accounts also store a credit limit, billing-cycle dates, due day, and outstanding amount.
+- Create, edit, archive, restore, and delete accounts.
+- Account types include Savings, Current, Cash, Credit Card, Wallet, Investment, Loan, UPI, and Other.
+- Store name, type, color, balance, outstanding amount, credit limit, billing dates, due day, and timestamps.
+- Credit-card and loan balance rules are handled by the transaction store.
 
 ### Transactions
 
 - Record income, expenses, and transfers.
-- Edit and delete existing transactions.
-- Capture amount, details, account, destination account for transfers, category, payment type, notes, date, and optional attachment metadata.
-- Search transactions and filter by transaction type.
-- Sort the transaction list by date.
-
-Payment types include Cash, UPI, Debit Card, Credit Card, Net Banking, Cheque, and Wallet.
+- Edit and delete transactions.
+- Store amount, details, account, destination account, category, payment type, notes, date/time, and attachment metadata.
+- Search across details, notes, account, category, payment type, and destination account.
+- Filter by:
+  - All / Income / Expense / Transfer
+  - Account
+  - Category / Other
+  - Date: All dates / This month / Last month / Custom range
+- Combined filters use Apply / Reset all behavior.
+- Transaction list uses virtualization for large transaction collections.
+- 1000+ transactions are supported by SQLite on Android/iOS.
 
 ### Categories
 
-- Create, edit, and delete custom income and expense categories.
-- Set a category name, icon, color, and type (`expense`, `income`, or `both`).
-- Reject duplicate category names.
+- Create, edit, archive, restore, and delete categories.
+- Category types: expense, income, or both.
+- Custom name, icon, and color.
+- Duplicate-name validation.
+- Archived categories remain available for transaction history.
 
-### Budgets and recurring transactions
+### Budgets
 
-- Set one monthly spending budget per expense category and track the current month's spending against it.
-- Create weekly or monthly recurring income and expense rules for items such as salary, rent, EMI, and subscriptions.
-- Due recurring items are created automatically when the app opens; duplicate protection prevents the same scheduled item from being recorded twice.
+- Monthly expense budget per category.
+- Current-month spending progress.
+- Copy previous-month budgets.
+- Budget create/update/delete flows.
+
+### Recurring Transactions
+
+- Weekly or monthly recurring income/expense rules.
+- Account, amount, details, category, and frequency.
+- Due items are processed automatically.
+- Duplicate protection prevents the same scheduled item from being created twice.
+
+### Savings Goals
+
+- Create savings goals with target amount and target date.
+- Track saved amount and progress.
+- Edit/delete goals.
 
 ### Reports
 
-- Browse transactions by month.
-- View monthly income, expenses, savings/net activity, transaction counts, expense-by-category breakdowns, account activity, and credit-card information.
-- CSV and PDF export helpers exist in `src/services/reportExportService.ts`, but they are not currently wired to visible Reports screen actions.
+- Monthly transaction report.
+- Income, expenses, net savings, savings rate, transaction count.
+- Expense by category.
+- Account activity.
+- Credit-card report information.
+- CSV export and PDF export helpers.
 
-### Backup And Restore
+### Backup and Restore
 
-- Export accounts, transactions, and categories as a versioned MoneyFlow JSON backup.
-- Import a validated MoneyFlow JSON backup.
-- Download files in the browser or share them through the native platform share sheet.
+- Export MoneyFlow JSON backup.
+- Import validated MoneyFlow backup.
+- Native share/download support.
+- Backup includes accounts, transactions, categories, budgets, recurring transactions, and savings goals.
 
-### Settings
+### Settings and Security
 
-- Choose system, light, or dark theme mode.
-- The settings store defines INR, USD, EUR, and GBP currency options, although the current Settings screen does not expose a currency selector and several screens still format values as INR.
-- Refresh locally stored data.
-- Export/import a backup and delete all account, category, and transaction data.
+- Light/dark/system theme.
+- Currency preference.
+- Notifications preference.
+- App lock PIN and biometric unlock state.
+- Refresh local data.
+- Export/import backup.
+- Reset all application data.
 
-The settings store also contains state for PIN, biometrics, notifications, and offline sync. These are persistence settings and are not yet a complete authentication, notification, or cloud-sync implementation.
+## Transaction Storage
+
+Android and iOS transaction storage uses Expo SQLite.
+
+The repository still exposes the same application API:
+
+```text
+getAll()
+getById()
+add()
+update()
+delete()
+replaceAll()
+clear()
+```
+
+The existing Zustand transaction store and screens do not need to change for SQLite.
+
+On first native SQLite use:
+
+1. The SQLite database/table is created.
+2. Existing `moneyflow_transactions` AsyncStorage JSON is read.
+3. Transactions are inserted into SQLite.
+4. Legacy AsyncStorage key is removed after migration.
+
+Web continues to use AsyncStorage.
 
 ## Balance Rules
 
-Transaction balance updates are centralized in `src/store/transactionStore.ts`:
-
 ```text
-Income:   account balance + amount
-Expense:  account balance - amount
-Transfer: source account balance - amount
-          destination account balance + amount
+Income:
+  account balance + amount
+
+Expense:
+  account balance - amount
+
+Transfer:
+  source account balance - amount
+  destination account balance + amount
 ```
 
-When a transaction is edited, the previous effect is reversed before the new effect is applied. Deleting a transaction reverses its effect. The store validates all affected accounts before applying changes, preventing regular accounts from becoming negative.
+Editing a transaction reverses the old effect, then applies the new effect. Deleting a transaction reverses its effect. Account balance validation occurs before changes are applied.
 
-Credit cards use different accounting: spending increases outstanding debt, while a positive cash-flow delta reduces outstanding debt. Credit-card transactions are also checked against the available limit.
+Credit-card behavior:
+
+- Spending increases outstanding debt.
+- Payments reduce outstanding debt.
+- Credit limit and outstanding amount are checked.
 
 ## Technology
 
 | Technology | Role |
 | --- | --- |
-| React Native 0.81 | Cross-platform UI |
-| Expo 54 | Runtime and development tooling |
+| React Native 0.81 | Mobile UI |
+| Expo SDK 54 | Runtime/tooling |
 | Expo Router | File-based navigation |
-| TypeScript 5.9 | Static typing with strict mode enabled |
-| Zustand | Application state and business operations |
-| React Native Paper | Components, themes, dialogs, and feedback |
-| React Hook Form + Zod | Form state and validation |
-| AsyncStorage | Local persistence |
-| NativeWind | Tailwind-compatible styling configuration |
-| Expo FileSystem, Document Picker, Sharing | Backup and report file workflows |
-| React Native Paper Dates | Date and time selection |
+| TypeScript 5.9 | Static typing |
+| Zustand | Application state |
+| React Native Paper | UI components/dialogs/themes |
+| React Hook Form + Zod | Form state/validation |
+| Expo SQLite | Native transaction storage |
+| AsyncStorage | Web transaction storage and other preferences |
+| React Native Paper Dates | Date/time/range selection |
+| Expo Updates | EAS Update delivery |
+| Expo Dev Client | Development build |
+| Expo FileSystem/Document Picker/Sharing | Backup file workflows |
 
-`firebase` is present in the dependency list, but the current financial-data path is local and does not provide cloud synchronization.
-
-## Application Structure
+## Project Structure
 
 ```text
 MoneyFlow/
 |-- app/                         Expo Router routes
-|   |-- _layout.tsx              Root providers and navigation
+|   |-- _layout.tsx              Root providers/navigation
 |   |-- index.tsx                Entry route
-|   |-- categories.tsx           Category management
+|   |-- categories.tsx           Categories
+|   |-- budgets.tsx              Monthly budgets
+|   |-- recurring.tsx            Recurring transactions
+|   |-- goals.tsx                Savings goals
+|   |-- security.tsx             PIN/biometric settings
 |   `-- (tabs)/                  Dashboard, transactions, accounts,
-|       |                        reports, and settings
+|       |                        reports, settings
 |
 |-- src/
-|   |-- core/                    Providers, storage, theme
-|   |-- features/                Feature components, screens, types,
-|   |                            validation, and account utilities
-|   |-- repositories/            AsyncStorage persistence adapters
-|   |-- services/                Backup, report export, and reset flows
-|   |-- shared/                  Reusable UI components and shared types
+|   |-- core/                    Providers/storage/theme
+|   |-- features/                Feature components/screens/types
+|   |-- repositories/            Local persistence adapters
+|   |-- services/                Backup/report/reset services
+|   |-- shared/                  Reusable UI components
 |   `-- store/                   Zustand stores
 |
-|-- assets/                      Static application assets
-|-- app.json                     Expo configuration
-|-- package.json                 Dependencies and scripts
-|-- tsconfig.json                Strict TypeScript configuration
-`-- tailwind.config.js           NativeWind content configuration
+|-- assets/                      Static assets
+|-- app.json                     Expo app configuration
+|-- eas.json                     EAS build/update profiles
+|-- package.json                 Dependencies/scripts
+`-- tsconfig.json                TypeScript configuration
 ```
-
-The main data path is:
-
-```text
-Expo Router screens/components
-          -> Zustand stores
-          -> repositories and services
-          -> AsyncStorage or platform file APIs
-```
-
-Important modules include:
-
-- `src/store/accountStore.ts`: account CRUD through the local account repository.
-- `src/store/transactionStore.ts`: transaction CRUD and balance calculations.
-- `src/store/categoryStore.ts`: category CRUD and duplicate-name validation.
-- `src/store/settingsStore.ts`: theme, currency, and persisted preference state.
-- `src/repositories/`: storage adapters that keep persistence out of screens.
-- `src/services/backupService.ts`: JSON backup creation, validation, import, and export.
-- `src/services/reportExportService.ts`: CSV and simple one-page PDF export helpers; currently not connected to visible report actions.
 
 ## Getting Started
 
 ### Prerequisites
 
-- Node.js and npm.
-- An Expo-compatible environment for the target platform.
-- For Android native development: Android Studio, an emulator or USB-debuggable device, and an authorized `adb` connection.
+- Node.js and npm
+- Android Studio/emulator or Android device for native Android development
+- Expo/EAS account for EAS build/update
 
 ### Install
 
 ```powershell
 npm install
-```
-
-The project is private and does not currently define a test script. Check the TypeScript project after installation:
-
-```powershell
-npx tsc --noEmit
 ```
 
 ### Start Development
@@ -167,75 +214,118 @@ npx tsc --noEmit
 npm start
 ```
 
-Useful commands:
+Useful scripts:
 
 ```powershell
 npm run start:go             # Expo Go
-npm run web                  # Web browser
-npm run android              # Android through Expo
-npm run ios                  # iOS through Expo Go
-npm run start:tunnel         # Tunnel connection
+npm run start:tunnel         # Tunnel
 npm run start:dev-client     # Development client
 npm run android:dev-client   # Android development client
+npm run web                  # Web
+npm run android              # Android Expo
+npm run ios                  # iOS Expo Go
 ```
 
-For a native Android development build:
+### Type Check
 
 ```powershell
-npx expo prebuild
-npx expo run:android --device
-npm run start:dev-client
+npx tsc --noEmit
 ```
 
-## Persistence And Backup Format
+### Expo Doctor
 
-The local repositories use these AsyncStorage keys:
+```powershell
+npx expo-doctor
+```
+
+### Android Development Build
+
+```powershell
+npx eas build --platform android --profile development
+```
+
+Development build channel is configured for production EAS Updates.
+
+### Production APK
+
+```powershell
+npx eas build --platform android --profile production-apk
+```
+
+Production APK is directly installable on Android.
+
+### Production AAB
+
+```powershell
+npx eas build --platform android --profile production
+```
+
+Production AAB is for Google Play submission.
+
+### EAS Update
+
+```powershell
+npx eas update --channel production --message "MoneyFlow v2.0.0" --platform android
+```
+
+EAS Update is available for development/standalone builds with matching runtime. Expo Go cannot receive EAS Updates.
+
+## Persistence Keys
+
+Main AsyncStorage keys:
 
 ```text
 moneyflow_accounts
 moneyflow_transactions
 moneyflow_categories
+moneyflow_budgets
+moneyflow_recurring_transactions
+moneyflow_savings_goals
+moneyflow_settings
 ```
 
-Backups contain the following shape and are versioned for future compatibility:
+Native transactions use SQLite database `moneyflow.db`.
+
+## Backup Format
 
 ```json
 {
   "app": "MoneyFlow",
-  "version": 1,
+  "version": 2,
   "createdAt": "ISO-8601 timestamp",
   "data": {
     "accounts": [],
     "transactions": [],
-    "categories": []
+    "categories": [],
+    "budgets": [],
+    "recurringTransactions": [],
+    "savingsGoals": []
   }
 }
 ```
 
-Import accepts only backups identified as MoneyFlow with a numeric version and array data for all three collections. Import/export does not include settings or other preference state.
+## Current Limitations
 
-## Current Limitations And Next Steps
-
-- No automated test suite or test command is configured yet.
-- `npx tsc --noEmit` currently reports missing style definitions used by the credit-card section of `app/(tabs)/reports.tsx`; this is an existing application issue, not a README issue.
-- The app has no implemented cloud sync or backend account system.
-- PIN and biometric fields are persisted state, not an enforced lock screen.
-- Notification and offline-sync fields do not currently provide a full device notification or synchronization workflow.
-- Attachment fields store URI/name metadata; there is no attachment preview workflow.
-- Reports are monthly summaries rather than charts or configurable date-range analytics.
-- The CSV/PDF export helpers are not yet exposed from the Reports screen; the PDF generator is intentionally simple and limited to one page of report lines.
-- Currency preference state is only partially integrated; visible dashboard and transaction formatting currently uses INR.
-- Account detail/history, archiving, opening-balance adjustments, and CSV/PDF polish remain natural follow-up areas.
+- Expo Go cannot receive EAS Updates.
+- Native SQLite is used only for transactions; accounts/categories remain AsyncStorage.
+- Existing native transaction data migrates from AsyncStorage once.
+- No automated test suite is configured.
+- Cloud sync/backend account system is not implemented.
+- PIN/biometric settings are stored, but app-lock behavior should be tested on target device.
+- Attachment fields store URI/name metadata; attachment preview workflow is limited.
+- Currency formatting may still contain INR assumptions in some screens.
+- Report CSV/PDF helpers exist and should be tested on target platform.
 
 ## Development Guidelines
 
-- Keep transaction accounting in `transactionStore`.
-- Keep AsyncStorage access inside repositories or services.
-- Reuse components from `src/shared/components`.
-- Use the existing Zod schemas for new forms.
-- Keep route files focused on screen composition and navigation.
-- Validate changes with `npx tsc --noEmit`; test native file and sharing flows on the target device.
+- Keep transaction accounting in `src/store/transactionStore.ts`.
+- Keep persistence access inside repositories/services.
+- Keep filter logic in `src/features/transactions/components/TransactionFilters.tsx`.
+- Reuse shared components from `src/shared/components`.
+- Use existing Zod schemas for forms.
+- Validate changes with `npx tsc --noEmit`.
+- Test native SQLite, backup, sharing, and update flows on a real Android device.
 
 ## License
 
-MoneyFlow is currently a private/personal project and does not yet declare an open-source license.
+MoneyFlow is currently a private/personal project and does not declare an open-source license.
